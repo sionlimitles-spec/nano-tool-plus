@@ -315,22 +315,33 @@ function normalizeGuerrilla(raw: GuerrillaRaw): MailMessageSummary {
   };
 }
 
-function stripHtml(value: string): string {
+function decodeEntities(value: string): string {
   return value
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#0?39;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
+function stripHtml(value: string): string {
+  return decodeEntities(
+    value
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Body Guerrilla kadang sudah berisi tag walau content_type-nya `text`. */
+function looksLikeHtml(value: string): boolean {
+  return /<\/?(pre|div|p|table|br|span|a|img|html|body)\b/i.test(value);
 }
 
 /* ------------------------------------------------------------------ *
@@ -435,8 +446,8 @@ export async function createToken(provider: ProviderId, address: string, passwor
 export async function listMessages(provider: ProviderId, token: string): Promise<MailMessageSummary[]> {
   if (provider === "guerrilla") {
     const data = await guerrilla<{ list?: GuerrillaRaw[] }>({
-      f: "check_email",
-      seq: "0",
+      f: "get_email_list",
+      offset: "0",
       lang: "en",
       sid_token: token,
     });
@@ -471,10 +482,11 @@ export async function getMessage(provider: ProviderId, token: string, id: string
     });
 
     const body = raw.mail_body ?? "";
-    const isHtml = (raw.content_type ?? "").toLowerCase() === "html";
+    const declaredHtml = (raw.content_type ?? "").toLowerCase() === "html";
+    const isHtml = declaredHtml || looksLikeHtml(body);
     return {
       ...normalizeGuerrilla(raw),
-      text: isHtml ? stripHtml(body) : body,
+      text: isHtml ? stripHtml(body) : decodeEntities(body),
       html: isHtml ? [body] : [],
       downloadUrl: undefined,
     };

@@ -24,7 +24,9 @@ export default function ToolsPage() {
           <h2 className="text-[12.5px] font-semibold tracking-tight text-white/80">Tersedia sekarang</h2>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <ToolCard tool={ACTIVE_TOOL} />
+          <div className="col-span-2 sm:col-span-1">
+            <ToolCard tool={ACTIVE_TOOL} />
+          </div>
         </div>
       </section>
 

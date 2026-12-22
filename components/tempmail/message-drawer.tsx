@@ -63,7 +63,7 @@ export function MessageDrawer({ summary, detail, loading, error, deleting, onClo
     const html = detail.html.filter(Boolean);
     if (html.length > 0) return buildDocument(html);
     return buildDocument([
-      `<pre style="white-space:pre-wrap;font:inherit">${escapeHtml(detail.text || "Pesan kosong.")}</pre>`,
+      `<pre style="white-space:pre-wrap;font:inherit;margin:0">${escapeHtml(detail.text || "Pesan kosong.")}</pre>`,
     ]);
   }, [detail]);
 

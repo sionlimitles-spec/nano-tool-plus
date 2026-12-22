@@ -126,7 +126,11 @@ dokumen, jadi skrip atau form dari pengirim tidak bisa jalan.
 
 ### Opsi B — GitHub Actions
 
-Workflow `.github/workflows/deploy.yml` sudah disiapkan. Tambahkan secret repo:
+Workflow `.github/workflows/deploy.yml` sudah disiapkan. Tanpa token, workflow tetap
+menjalankan typecheck + build OpenNext (jadi error kode tetap ketahuan) dan melewati deploy
+dengan pesan yang jelas.
+
+Tambahkan secret repo:
 
 ```bash
 gh secret set CLOUDFLARE_API_TOKEN        # token dengan izin Workers Scripts:Edit
@@ -153,7 +157,9 @@ Setiap push ke `main` akan typecheck, build, lalu deploy.
 ## Batasan yang diketahui
 
 - Alamat Guerrilla Mail kedaluwarsa sekitar satu jam dan tidak bisa diperpanjang; UI akan
-  meminta alamat baru.
+  meminta alamat baru. Dari jaringan ini Guerrilla selalu memberi domain
+  `guerrillamailblock.com` (parameter `domain` dan `site_id` diabaikan), walau email sambutan
+  menyebut `sharklasers.com` — keduanya menuju kotak masuk yang sama.
 - Mail.tm membatasi permintaan per IP; route handler sudah melakukan satu kali retry dengan
   jeda saat menerima 429.
 - Auto-refresh berhenti saat tab tidak aktif dan melanjutkan saat tab kembali terlihat.

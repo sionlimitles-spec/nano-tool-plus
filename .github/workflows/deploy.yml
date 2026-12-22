@@ -32,7 +32,20 @@ jobs:
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
 
+      # Deploy dilewati dengan pesan jelas selama token belum ada, supaya status
+      # repo tidak merah hanya karena kredensial belum diisi.
+      - name: Cek kredensial Cloudflare
+        id: creds
+        run: |
+          if [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy dilewati::CLOUDFLARE_API_TOKEN belum diisi. Build sudah lolos; tambahkan secret untuk mulai deploy."
+          fi
+
       - name: Deploy
+        if: steps.creds.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

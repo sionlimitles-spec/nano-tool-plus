@@ -532,7 +532,7 @@ export function TempMailView() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-[10.5px] text-white/25 sm:inline">
+            <span className="text-[10.5px] text-white/25">
               {auto ? `refresh ${countdown}s` : "auto mati"}
             </span>
             <button
