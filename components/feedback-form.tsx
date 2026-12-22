@@ -113,7 +113,7 @@ export function FeedbackForm() {
       {error && <p className="mt-2 text-[12px] text-red-300/80">{error}</p>}
 
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-white/30">Dikirim lewat Resend. Tanpa langganan.</p>
+        <p className="text-[11px] text-white/30">Langsung masuk ke kotak masukan. Tanpa langganan.</p>
         <button
           type="submit"
           disabled={state === "sending"}

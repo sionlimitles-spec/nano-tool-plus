@@ -63,8 +63,9 @@ export default function InfoPage() {
             perangkatmu agar sesi bisa diperbarui, dan tidak pernah dikirim ke server kami.
           </p>
           <p>
-            Formulir feedback menyimpan nama, email (kalau diisi), dan pesan ke database Neon, lalu
-            meneruskannya lewat Resend. Tidak ada cookie iklan, tidak ada analitik pihak ketiga.
+            Formulir masukan menyimpan nama, email (kalau diisi), dan pesan ke database Neon; bila
+            notifikasi email aktif, salinannya juga diteruskan lewat Resend. Tidak ada cookie iklan,
+            tidak ada analitik pihak ketiga.
           </p>
           <p>
             Menghapus inbox dari daftar akan menghapus datanya di perangkat ini. Pesan di server
