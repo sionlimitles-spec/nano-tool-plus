@@ -555,8 +555,8 @@ export function TempMailView() {
               }`}
             >
               <span
-                className={`absolute top-[2px] h-[16px] w-[16px] rounded-full transition-transform duration-300 ${
-                  auto ? "translate-x-[19px] bg-[#0a0a0c]" : "translate-x-[2px] bg-white/45"
+                className={`absolute left-[2px] top-[2px] h-[16px] w-[16px] rounded-full transition-transform duration-300 ${
+                  auto ? "translate-x-[16px] bg-[#0a0a0c]" : "translate-x-0 bg-white/45"
                 }`}
               />
             </button>
