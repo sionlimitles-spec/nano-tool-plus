@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.vercel/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.log
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
