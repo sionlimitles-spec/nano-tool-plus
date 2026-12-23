@@ -85,7 +85,9 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
     } catch (error) {
       if (error instanceof DownloadError) {
         errors.push(error);
+        console.warn(`[downloader] adapter gagal: ${error.code} ${error.message}`);
       } else {
+        console.warn(`[downloader] adapter error: ${error instanceof Error ? error.message : String(error)}`);
         errors.push(
           new DownloadError(
             error instanceof Error ? error.message : "Penyedia gagal menjawab.",
