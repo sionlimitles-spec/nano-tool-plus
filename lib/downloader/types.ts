@@ -30,6 +30,8 @@ export type DownloadResult = {
   note?: string;
   /** true bila tidak ada berkas media, hanya preview. */
   previewOnly: boolean;
+  /** Hanya terisi saat permintaan memakai `debug: true`. */
+  attempts?: Array<{ adapter: string; code: string; message: string }>;
 };
 
 export type DownloadErrorBody = {

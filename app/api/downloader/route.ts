@@ -13,7 +13,7 @@ export async function GET() {
   });
 }
 
-type Body = { url?: string; platform?: string };
+type Body = { url?: string; platform?: string; debug?: boolean };
 
 export async function POST(request: Request) {
   let body: Body;
@@ -43,7 +43,11 @@ export async function POST(request: Request) {
   const platform = isPlatformId(rawPlatform) ? rawPlatform : null;
 
   try {
-    const result = await resolveDownload({ url: body.url ?? "", platform });
+    const result = await resolveDownload({
+      url: body.url ?? "",
+      platform,
+      debug: body.debug === true,
+    });
     return NextResponse.json({ result }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     if (error instanceof DownloadError) {

@@ -46,6 +46,8 @@ function hintFor(platform: PlatformId | null, errors: DownloadError[]): string |
 export type ResolveInput = {
   url: string;
   platform?: PlatformId | null;
+  /** Sertakan daftar adapter yang gagal di hasil, untuk diagnosis. */
+  debug?: boolean;
 };
 
 /**
@@ -68,7 +70,7 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
   const detected = detectPlatform(canonical);
   const platform: PlatformId | null = detected ?? input.platform ?? null;
 
-  const cached = readCache(canonical);
+  const cached = input.debug ? null : readCache(canonical);
   if (cached) return cached;
 
   const direct = directAdapter(canonical, platform);
@@ -78,56 +80,62 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
   }
 
   const errors: DownloadError[] = [];
+  const attempts: NonNullable<DownloadResult["attempts"]> = [];
 
-  const attempt = async (run: () => Promise<DownloadResult>): Promise<DownloadResult | null> => {
+  const finish = (value: DownloadResult): DownloadResult => {
+    if (!input.debug) return value;
+    return { ...value, attempts: [...attempts] };
+  };
+
+  const attempt = async (
+    adapter: string,
+    run: () => Promise<DownloadResult>,
+  ): Promise<DownloadResult | null> => {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof DownloadError) {
-        errors.push(error);
-        console.warn(`[downloader] adapter gagal: ${error.code} ${error.message}`);
-      } else {
-        console.warn(`[downloader] adapter error: ${error instanceof Error ? error.message : String(error)}`);
-        errors.push(
-          new DownloadError(
-            error instanceof Error ? error.message : "Penyedia gagal menjawab.",
-            "provider_down",
-            502,
-          ),
-        );
-      }
+      const problem =
+        error instanceof DownloadError
+          ? error
+          : new DownloadError(
+              error instanceof Error ? error.message : "Penyedia gagal menjawab.",
+              "provider_down",
+              502,
+            );
+      errors.push(problem);
+      attempts.push({ adapter, code: problem.code, message: problem.message });
       return null;
     }
   };
 
   if (platform === "tiktok") {
-    const result = await attempt(() => tiktokAdapter(canonical));
+    const result = await attempt("tikwm", () => tiktokAdapter(canonical));
     if (result) {
       writeCache(canonical, result);
-      return result;
+      return finish(result);
     }
   }
 
   if (platform && PLATFORM_MAP[platform]?.cobalt && cobaltConfig()) {
-    const result = await attempt(() => cobaltAdapter(canonical, platform));
+    const result = await attempt("cobalt", () => cobaltAdapter(canonical, platform));
     if (result) {
       writeCache(canonical, result);
-      return result;
+      return finish(result);
     }
   }
 
   if (platform && hasOembed(platform)) {
-    const result = await attempt(() => oembedAdapter(canonical, platform));
+    const result = await attempt("oembed", () => oembedAdapter(canonical, platform));
     if (result) {
       writeCache(canonical, result);
-      return result;
+      return finish(result);
     }
   }
 
-  const graph = await attempt(() => opengraphAdapter(canonical, platform));
+  const graph = await attempt("opengraph", () => opengraphAdapter(canonical, platform));
   if (graph) {
     writeCache(canonical, graph);
-    return graph;
+    return finish(graph);
   }
 
   const primary = errors[0];
