@@ -29,7 +29,7 @@ type FxResponse = {
 };
 
 function statusId(url: string): string | null {
-  const match = /\/status(?:es)?\/(\d{5,25})/.exec(url);
+  const match = /\/status(?:es)?\/(\d{1,25})/.exec(url);
   return match ? match[1] : null;
 }
 
