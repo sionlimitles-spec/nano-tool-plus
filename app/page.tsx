@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Mail, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, Download, Mail, ShieldCheck, Zap } from "lucide-react";
 import { Hero } from "@/components/hero";
 import { ToolCard } from "@/components/tool-card";
 import { RecentTools } from "@/components/recent-tools";
 import { TodayLabel } from "@/components/today-label";
-import { ACTIVE_TOOL, SITE, UPCOMING_TOOLS } from "@/lib/site";
+import { ACTIVE_TOOLS, SITE, UPCOMING_TOOLS } from "@/lib/site";
 
 export default function HomePage() {
   return (
@@ -12,7 +12,7 @@ export default function HomePage() {
       <header className="flex items-start justify-between gap-4 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[13px] font-bold text-[#0a0a0c]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[13px] font-bold text-[#09090b]">
               N
             </span>
             <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-white">{SITE.name}</h2>
@@ -33,10 +33,23 @@ export default function HomePage() {
 
       <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Link
-          href="/tools/temp-mail"
-          className="group flex flex-col justify-between rounded-2xl border border-hairline-2 bg-card p-3.5 transition hover:border-white/20 hover:bg-card-2"
+          href="/tools/downloader"
+          className="press edge glow-card group col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl p-3.5 hover-glow sm:col-span-1"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white text-[#0a0a0c]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white text-[#09090b]">
+            <Download size={16} strokeWidth={2} />
+          </span>
+          <div className="mt-4">
+            <p className="text-[13px] font-semibold text-white">Media Downloader</p>
+            <p className="text-[11.5px] text-white/45">18 platform, satu kolom</p>
+          </div>
+        </Link>
+
+        <Link
+          href="/tools/temp-mail"
+          className="press group flex flex-col justify-between rounded-2xl border border-hairline-2 bg-card p-3.5 transition hover:border-white/20 hover:bg-card-2"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-white/[0.05] text-white/70">
             <Mail size={16} strokeWidth={1.9} />
           </span>
           <div className="mt-4">
@@ -47,27 +60,16 @@ export default function HomePage() {
 
         <Link
           href="/tools"
-          className="group flex flex-col justify-between rounded-2xl border border-hairline bg-card p-3.5 transition hover:border-white/15 hover:bg-card-2"
+          className="press group flex flex-col justify-between rounded-2xl border border-hairline bg-card p-3.5 transition hover:border-white/15 hover:bg-card-2"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-white/[0.04] text-white/60">
             <Zap size={16} strokeWidth={1.7} />
           </span>
           <div className="mt-4">
             <p className="text-[13px] font-semibold text-white/85">Semua tool</p>
-            <p className="text-[11.5px] text-white/40">{UPCOMING_TOOLS.length + 1} alat tersedia</p>
-          </div>
-        </Link>
-
-        <Link
-          href="/info"
-          className="col-span-2 flex items-center justify-between rounded-2xl border border-hairline bg-card p-3.5 transition hover:border-white/15 hover:bg-card-2 sm:col-span-1 sm:flex-col sm:items-start sm:justify-between"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-white/[0.04] text-white/60">
-            <ShieldCheck size={16} strokeWidth={1.7} />
-          </span>
-          <div className="text-right sm:mt-4 sm:text-left">
-            <p className="text-[13px] font-semibold text-white/85">Privat</p>
-            <p className="text-[11.5px] text-white/40">Tanpa pelacakan iklan</p>
+            <p className="text-[11.5px] text-white/40">
+              {ACTIVE_TOOLS.length + UPCOMING_TOOLS.length} alat dan rencana
+            </p>
           </div>
         </Link>
       </section>
@@ -90,12 +92,30 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ToolCard tool={ACTIVE_TOOL} />
-          {UPCOMING_TOOLS.slice(0, 3).map((tool) => (
+          {ACTIVE_TOOLS.map((tool) => (
+            <ToolCard key={tool.slug} tool={tool} />
+          ))}
+          {UPCOMING_TOOLS.slice(0, 2).map((tool) => (
             <ToolCard key={tool.slug} tool={tool} />
           ))}
         </div>
       </section>
+
+      <Link
+        href="/info"
+        className="press mt-4 flex items-center justify-between rounded-2xl border border-hairline bg-card/60 px-4 py-3 transition hover:border-white/15 hover:bg-card-2"
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-white/[0.04] text-white/60">
+            <ShieldCheck size={16} strokeWidth={1.7} />
+          </span>
+          <span>
+            <span className="block text-[13px] font-semibold text-white/85">Privat</span>
+            <span className="block text-[11.5px] text-white/40">Tanpa pelacakan iklan</span>
+          </span>
+        </span>
+        <ArrowRight size={14} strokeWidth={2} className="text-white/30" />
+      </Link>
 
       <footer className="mt-10 flex items-center justify-between border-t border-hairline pt-4 pb-2 text-[11px] text-white/25">
         <span>

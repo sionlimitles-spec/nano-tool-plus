@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0c",
+  themeColor: "#09090b",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -26,8 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id">
       <body>
+        <div className="ambient" aria-hidden />
         <Providers>
-          <div className="min-h-dvh pb-32">{children}</div>
+          <div className="min-h-dvh pb-[calc(env(safe-area-inset-bottom,0px)+104px)]">{children}</div>
           <BottomNav />
           <ToastHost />
         </Providers>

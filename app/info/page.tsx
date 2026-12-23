@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Info, ShieldCheck, GitCommitHorizontal } from "lucide-react";
 import { FeedbackForm } from "@/components/feedback-form";
 import { AccountPanel } from "@/components/account-panel";
-import { SITE } from "@/lib/site";
+import { SITE, UPCOMING_TOOLS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Info",
@@ -19,7 +19,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-hairline bg-card p-4 sm:p-5">
+    <section className="edge rounded-2xl p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-hairline bg-white/[0.03] text-white/55">
           {icon}
@@ -49,8 +49,9 @@ export default function InfoPage() {
             Semuanya berjalan di browser, tanpa akun, dan tanpa pelacakan pemasaran.
           </p>
           <p>
-            Versi <span className="font-mono text-white/60">{SITE.version}</span>. Tool aktif saat ini:
-            Temp Mail. Delapan tool lain sedang disiapkan dan akan muncul di halaman Tools.
+            Versi <span className="font-mono text-white/60">{SITE.version}</span>. Tool aktif saat ini: Temp
+            Mail dan Media Downloader (18 platform). {UPCOMING_TOOLS.length} tool lain sedang disiapkan dan akan
+            muncul di halaman Tools.
           </p>
         </Section>
 
@@ -61,6 +62,13 @@ export default function InfoPage() {
             kami. Password inbox hanya disimpan di
             <span className="text-white/60"> localStorage </span>
             perangkatmu agar sesi bisa diperbarui, dan tidak pernah dikirim ke server kami.
+          </p>
+          <p>
+            Media Downloader membaca metadata dan tautan media lewat server kami (TikWM, oEmbed, Open
+            Graph, atau Cobalt bila diaktifkan), lalu meneruskan berkasnya tanpa disimpan. Riwayat
+            unduhan hanya ada di
+            <span className="text-white/60"> localStorage </span>
+            perangkatmu dan bisa dihapus kapan saja.
           </p>
           <p>
             Formulir masukan menyimpan nama, email (kalau diisi), dan pesan ke database Neon; bila

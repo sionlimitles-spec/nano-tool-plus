@@ -2,13 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { House, LayoutGrid, Info, type LucideIcon } from "lucide-react";
+import { House, Info, LayoutGrid, type LucideIcon } from "lucide-react";
 
-type Tab = {
-  href: string;
-  label: string;
-  Icon: LucideIcon;
-};
+type Tab = { href: string; label: string; Icon: LucideIcon };
 
 const TABS: Tab[] = [
   { href: "/", label: "Beranda", Icon: House },
@@ -16,9 +12,9 @@ const TABS: Tab[] = [
   { href: "/info", label: "Info", Icon: Info },
 ];
 
-/** Lebar dasar pill dalam px. Skala dihitung dari lebar tombol / nilai ini. */
+/** Lebar acuan pill; skala dihitung dari lebar tombol / nilai ini. */
 const BASE_WIDTH = 100;
-const SPRING = "transform 560ms cubic-bezier(0.2, 1.25, 0.32, 1)";
+const SPRING = "transform 620ms cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 type Slot = { x: number; width: number };
 
@@ -26,6 +22,14 @@ function activeIndex(pathname: string): number {
   if (pathname === "/") return 0;
   const found = TABS.findIndex((tab) => tab.href !== "/" && pathname.startsWith(tab.href));
   return found === -1 ? 0 : found;
+}
+
+function buzz(ms = 6) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // perangkat tanpa getaran: abaikan
+  }
 }
 
 export function BottomNav() {
@@ -41,18 +45,28 @@ export function BottomNav() {
   const [current, setCurrent] = useState(() => activeIndex(pathname));
   const [dragX, setDragX] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduced(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const measure = useCallback(() => {
     const bar = barRef.current;
     if (!bar) return;
     const barRect = bar.getBoundingClientRect();
-    const next = TABS.map((_, index) => {
-      const el = buttonsRef.current[index];
-      if (!el) return { x: 0, width: 0 };
-      const rect = el.getBoundingClientRect();
-      return { x: rect.left - barRect.left, width: rect.width };
-    });
-    setSlots(next);
+    setSlots(
+      TABS.map((_, index) => {
+        const el = buttonsRef.current[index];
+        if (!el) return { x: 0, width: 0 };
+        const rect = el.getBoundingClientRect();
+        return { x: rect.left - barRect.left, width: rect.width };
+      }),
+    );
   }, []);
 
   useEffect(() => {
@@ -75,14 +89,12 @@ export function BottomNav() {
   const nearestIndex = useCallback(
     (clientX: number): number => {
       const bar = barRef.current;
-      if (!bar) return current;
-      const left = bar.getBoundingClientRect().left;
-      const x = clientX - left;
+      if (!bar || slots.length === 0) return current;
+      const x = clientX - bar.getBoundingClientRect().left;
       let best = 0;
       let bestDistance = Number.POSITIVE_INFINITY;
       slots.forEach((slot, index) => {
-        const center = slot.x + slot.width / 2;
-        const distance = Math.abs(center - x);
+        const distance = Math.abs(slot.x + slot.width / 2 - x);
         if (distance < bestDistance) {
           bestDistance = distance;
           best = index;
@@ -93,6 +105,19 @@ export function BottomNav() {
     [current, slots],
   );
 
+  const go = useCallback(
+    (index: number) => {
+      const target = TABS[index];
+      if (!target) return;
+      setCurrent(index);
+      if (target.href !== pathname) {
+        buzz();
+        router.push(target.href);
+      }
+    },
+    [pathname, router],
+  );
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const bar = barRef.current;
@@ -100,7 +125,11 @@ export function BottomNav() {
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, moved: false };
     setDragging(true);
     setDragX(event.clientX - bar.getBoundingClientRect().left);
-    bar.setPointerCapture(event.pointerId);
+    try {
+      bar.setPointerCapture(event.pointerId);
+    } catch {
+      // pointer capture tidak selalu tersedia; drag tetap jalan.
+    }
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -125,30 +154,32 @@ export function BottomNav() {
       suppressClick.current = true;
       window.setTimeout(() => {
         suppressClick.current = false;
-      }, 80);
-      setCurrent(index);
-      const target = TABS[index];
-      if (target.href !== pathname) router.push(target.href);
+      }, 90);
+      go(index);
     }
   };
 
-  const hoveredIndex = dragging && dragX !== null ? nearestIndex(dragX + (barRef.current?.getBoundingClientRect().left ?? 0)) : null;
-  const visualIndex = hoveredIndex ?? current;
+  const visualIndex =
+    dragging && dragX !== null
+      ? nearestIndex(dragX + (barRef.current?.getBoundingClientRect().left ?? 0))
+      : current;
+
   const slot = slots[visualIndex];
+  const scale = slot && slot.width > 0 ? slot.width / BASE_WIDTH : 0;
 
   const indicatorStyle: React.CSSProperties | undefined = slot
     ? {
         width: BASE_WIDTH,
-        transform: `translate3d(${(dragging && dragX !== null ? dragX - slot.width / 2 : slot.x)}px, 0, 0) scaleX(${
-          (slot.width / BASE_WIDTH) * (dragging ? 1.045 : 1)
-        })`,
+        transform: `translate3d(${
+          dragging && dragX !== null ? dragX - slot.width / 2 : slot.x
+        }px, 0, 0) scaleX(${scale * (dragging ? 1.05 : 1)}) scaleY(${dragging ? 0.9 : 1})`,
         transformOrigin: "left center",
-        transition: dragging ? "none" : SPRING,
+        transition: dragging || reduced ? "none" : SPRING,
       }
     : undefined;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
       <nav
         ref={barRef}
         aria-label="Navigasi utama"
@@ -157,25 +188,20 @@ export function BottomNav() {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         style={{ touchAction: "none" }}
-        className="jelly pointer-events-auto relative flex w-full max-w-[26rem] items-center gap-1 rounded-full p-1.5 select-none"
+        className="jelly pointer-events-auto relative flex w-full max-w-[23rem] items-center gap-0.5 rounded-full p-1.5 select-none"
       >
-        {/* Kilau tipis di tepi atas, meniru pantulan cahaya pada kaca. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-6 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/40 to-transparent"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/45 to-transparent"
         />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
-        >
-          <span className="absolute -top-8 left-1/2 h-16 w-40 -translate-x-1/2 rounded-full bg-white/[0.07] blur-xl" />
+        <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+          <span className="absolute -top-10 left-1/2 h-20 w-44 -translate-x-1/2 rounded-full bg-white/[0.06] blur-2xl" />
         </span>
 
-        {/* Pill aktif: satu elemen, digerakkan transform agar tetap di compositor. */}
         <span
           aria-hidden
           style={indicatorStyle}
-          className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-full bg-white shadow-[0_6px_18px_-6px_rgba(0,0,0,0.6),inset_0_-1px_0_rgba(0,0,0,0.12)]"
+          className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-full bg-gradient-to-b from-white to-white/92 shadow-[0_10px_26px_-10px_rgba(0,0,0,0.85),inset_0_-1px_0_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.9)]"
         />
 
         {TABS.map((tab, index) => {
@@ -188,19 +214,22 @@ export function BottomNav() {
                 buttonsRef.current[index] = el;
               }}
               type="button"
-              aria-current={current === index ? "page" : undefined}
               aria-label={tab.label}
+              aria-current={current === index ? "page" : undefined}
               onClick={() => {
                 if (suppressClick.current) return;
-                setCurrent(index);
-                if (tab.href !== pathname) router.push(tab.href);
+                go(index);
               }}
-              className={`relative z-10 flex h-11 flex-1 items-center justify-center gap-2 rounded-full transition-colors duration-300 ${
-                active ? "text-[#0a0a0c]" : "text-white/55 hover:text-white/80"
+              className={`press relative z-10 flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full ${
+                active ? "text-[#09090b]" : "text-white/55 hover:text-white/85"
               }`}
             >
-              <Icon size={17} strokeWidth={active ? 2 : 1.75} />
-              <span className={`text-[12.5px] tracking-tight ${active ? "font-semibold" : "font-medium"}`}>
+              <Icon
+                size={17}
+                strokeWidth={active ? 2.1 : 1.7}
+                className={`transition-transform duration-300 ${active ? "scale-[1.06]" : "scale-100"}`}
+              />
+              <span className={`text-[11.5px] tracking-[-0.01em] ${active ? "font-semibold" : "font-medium"}`}>
                 {tab.label}
               </span>
             </button>

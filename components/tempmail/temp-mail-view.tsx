@@ -365,7 +365,7 @@ export function TempMailView() {
         </p>
       </header>
 
-      <section className="overflow-hidden rounded-2xl border border-hairline-2 bg-card">
+      <section className="edge glow-card overflow-hidden rounded-[1.5rem]">
         <div className="relative p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium tracking-wide text-white/35">Alamat aktif</span>

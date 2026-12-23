@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
-import { ACTIVE_TOOL, UPCOMING_TOOLS, type Tool } from "@/lib/site";
+import { ACTIVE_TOOLS, DOWNLOADER_TOOLS, type Tool } from "@/lib/site";
 import { ToolCard } from "@/components/tool-card";
 import { readRecent } from "@/lib/recent";
 
-const ALL: Tool[] = [ACTIVE_TOOL, ...UPCOMING_TOOLS];
+const ALL: Tool[] = [...ACTIVE_TOOLS, ...DOWNLOADER_TOOLS];
 
 export function RecentTools() {
   const [tools, setTools] = useState<Tool[] | null>(null);
