@@ -5,7 +5,7 @@ import { cobaltAdapter, cobaltConfig } from "./adapters/cobalt";
 import { directAdapter } from "./adapters/direct";
 import { hasOembed, oembedAdapter } from "./adapters/oembed";
 import { opengraphAdapter } from "./adapters/opengraph";
-import { tiktokAdapter } from "./adapters/tiktok";
+import { tiktokAdapter, tiktokPreviewAdapter } from "./adapters/tiktok";
 
 const CACHE_TTL_MS = 90_000;
 const CACHE_LIMIT = 120;
@@ -113,6 +113,12 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
     if (result) {
       writeCache(canonical, result);
       return finish(result);
+    }
+
+    const preview = await attempt("tikmate", () => tiktokPreviewAdapter(canonical));
+    if (preview) {
+      writeCache(canonical, preview);
+      return finish(preview);
     }
   }
 

@@ -105,14 +105,18 @@ menggagalkan seluruh permintaan.
 | Kemampuan | Platform | Sumber |
 |---|---|---|
 | **Penuh** (video tanpa watermark, MP3, sampul) | TikTok | TikWM, tanpa kunci API |
+| **Preview** saat kuota TikWM habis | TikTok | TikMate (judul, sampul, penulis) → oEmbed resmi |
 | **Preview** (judul, sampul, tautan sumber) | YouTube, Spotify, SoundCloud, Pinterest, Apple Music (plus cuplikan audio 30 detik dari iTunes) | oEmbed / iTunes |
 | **Preview** + siap naik penuh bila Cobalt aktif | Instagram, YouTube, Twitter/X, Bilibili, Pinterest, Facebook, Reddit, SoundCloud, TikTok | Cobalt |
 | **Preview saja** (butuh API berbayar/khusus) | Douyin, RedNote, Threads, Bandcamp, Pixiv, TeraBox, Weibo | Open Graph |
 
-Catatan kejujuran: Instagram, Twitter/X, Douyin, dan sejenisnya kerap mengembalikan halaman
-login atau kosong ke IP datacenter, sehingga preview bisa gagal dan UI menampilkan pesan yang
-jelas beserta tombol buka tautan. Tidak ada instance Cobalt publik yang stabil; karena itu
-Cobalt bersifat opsional lewat env, bukan bawaan.
+Catatan kejujuran: TikTok memakai kuota gratis TikWM yang dihitung per IP. Worker Cloudflare
+berbagi IP egress dengan banyak aplikasi, jadi kuota 10.000 permintaan/hari itu bisa habis dan
+saat itu TikTok turun ke preview (TikMate/oEmbed) dengan pesan yang jelas. Instagram, Twitter/X,
+Douyin, dan sejenisnya kerap mengembalikan HTTP 429 atau halaman login ke IP datacenter,
+sehingga preview bisa gagal dan UI menampilkan pesan yang jelas beserta tombol buka tautan.
+Open Graph dipakai sebagai jaring terakhir dan menolak halaman generik tanpa isi. Tidak ada
+instance Cobalt publik yang stabil; karena itu Cobalt bersifat opsional lewat env, bukan bawaan.
 
 Pengamanan:
 

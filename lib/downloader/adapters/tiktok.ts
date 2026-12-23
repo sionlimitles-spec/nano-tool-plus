@@ -78,7 +78,7 @@ export async function tiktokAdapter(url: string, timeoutMs = 9000): Promise<Down
       quota ? "rate_limited" : "unsupported",
       422,
       quota
-        ? "Coba lagi beberapa saat lagi; sementara itu preview resmi TikTok tetap ditampilkan."
+        ? "Coba lagi beberapa saat lagi."
         : "Pastikan tautan mengarah ke video publik, bukan profil, komentar, atau siaran langsung.",
     );
   }
@@ -160,4 +160,53 @@ export async function tiktokAdapter(url: string, timeoutMs = 9000): Promise<Down
 
 export function tiktokFileName(title: string, format: string, author?: string): string {
   return fileName(title, format, author);
+}
+
+type TikmateResponse = {
+  success?: boolean;
+  desc?: string;
+  cover?: string;
+  dynamic_cover?: string;
+  author_name?: string;
+  author_id?: string;
+  author_avatar?: string;
+  create_time?: string;
+};
+
+/**
+ * TikMate memberi metadata (deskripsi, sampul, penulis) tanpa kunci API. Dipakai
+ * sebagai preview cadangan saat kuota TikWM habis dan oEmbed resmi TikTok
+ * menolak permintaan dari server.
+ */
+export async function tiktokPreviewAdapter(url: string, timeoutMs = 9000): Promise<DownloadResult> {
+  const payload = await fetchJson<TikmateResponse>(
+    `https://api.tikmate.app/api/lookup?url=${encodeURIComponent(url)}`,
+    {
+      method: "POST",
+      timeoutMs,
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+        origin: "https://tikmate.app",
+        referer: "https://tikmate.app/",
+      },
+    },
+  );
+
+  if (!payload.success || (!payload.desc && !payload.cover)) {
+    throw new DownloadError("Preview TikTok tidak tersedia untuk tautan ini.", "not_found", 404);
+  }
+
+  return {
+    platform: "tiktok",
+    provider: "tikmate",
+    providerLabel: "TikMate",
+    title: payload.desc?.trim() || "Video TikTok",
+    author: payload.author_id ? `@${payload.author_id}` : payload.author_name,
+    thumbnail: payload.cover || payload.dynamic_cover || payload.author_avatar,
+    sourceUrl: url,
+    options: [],
+    note: "Preview TikTok saja. Kuota gratis TikWM untuk server ini sedang penuh, jadi berkas media belum bisa diunduh sekarang — coba lagi beberapa saat lagi.",
+    previewOnly: true,
+  };
 }
