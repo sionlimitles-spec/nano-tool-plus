@@ -57,7 +57,7 @@ export const PLATFORMS: Platform[] = [
     hosts: ["tiktok.com", "vt.tiktok.com", "vm.tiktok.com"],
     level: "full",
     cobalt: true,
-    note: "Video tanpa watermark, audio MP3, dan sampul.",
+    note: "Video tanpa watermark, audio MP3, dan sampul. Bila kuota gratis TikWM habis, tampil preview resmi TikTok.",
     examples: ["https://www.tiktok.com/@tiktok/video/7106594312292453675", "https://vt.tiktok.com/ZM6abc123/"],
     preset: true,
   },

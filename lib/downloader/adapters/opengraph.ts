@@ -99,12 +99,16 @@ export async function opengraphAdapter(
     });
   }
 
-  if (!title && options.length === 0) {
+  // Banyak platform mengembalikan halaman login/beranda dengan judul generik.
+  // Lebih jujur menampilkan kegagalan daripada kartu "Instagram" tanpa isi.
+  const generic = /^(tiktok\s*[-–]\s*make your day|instagram|facebook|threads|twitter|x|reddit|pinterest|weibo|bilibili|douyin|xiaohongshu|soundcloud|bandcamp|terabox|pixiv)$/i;
+
+  if (options.length === 0 && (!title || generic.test(title.trim()))) {
     throw new DownloadError(
-      "Halaman tidak memberi data yang bisa dibaca.",
+      "Platform tidak memberi data publik untuk tautan ini.",
       "unsupported",
       422,
-      "Platform mungkin memblokir server. Buka tautan langsung di aplikasinya.",
+      "Halaman mungkin meminta login atau memblokir server. Buka tautan langsung di aplikasinya.",
     );
   }
 

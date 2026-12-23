@@ -28,32 +28,58 @@ type TikwmData = {
 type TikwmResponse = {
   code?: number;
   msg?: string;
-  data?: TikwmData | TikwmData[];
+  data?: TikwmData | TikwmData[] | null;
 };
 
+const HOSTS = ["https://www.tikwm.com/api/", "https://tikwm.com/api/"];
+
+function isQuotaMessage(message: string | undefined): boolean {
+  return Boolean(message && /limit|quota|too many|request/i.test(message));
+}
+
 /**
- * TikWM memberi tautan CDN tanpa watermark tanpa perlu kunci API. Ini satu-
- * satunya adapter "unduh penuh" yang aktif secara bawaan.
+ * TikWM memberi tautan CDN tanpa watermark tanpa perlu kunci API. Kuota gratis
+ * dihitung per IP, dan IP egress Worker dipakai bersama banyak aplikasi, jadi
+ * kuota bisa habis kapan saja. Saat itu adapter melempar error yang jelas dan
+ * orkestrator turun ke preview oEmbed resmi TikTok.
  */
 export async function tiktokAdapter(url: string, timeoutMs = 9000): Promise<DownloadResult> {
-  const endpoint = `https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`;
-  const payload = await fetchJson<TikwmResponse>(endpoint, {
-    timeoutMs,
-    headers: {
-      "user-agent":
-        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
-      referer: "https://www.tikwm.com/",
-    },
-  });
+  const query = `?url=${encodeURIComponent(url)}&hd=1`;
+  let payload: TikwmResponse | null = null;
+  let lastMessage = "";
 
-  const data = Array.isArray(payload.data) ? payload.data[0] : payload.data;
+  for (const host of HOSTS) {
+    try {
+      const response = await fetchJson<TikwmResponse>(`${host}${query}`, {
+        timeoutMs,
+        headers: {
+          "user-agent":
+            "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+          referer: host,
+        },
+      });
+      payload = response;
+      if (response && response.code === 0 && response.data) break;
+      lastMessage = response?.msg?.trim() || lastMessage;
+      if (!isQuotaMessage(lastMessage)) break;
+    } catch (error) {
+      lastMessage = error instanceof Error ? error.message : lastMessage;
+    }
+  }
+
+  const data = Array.isArray(payload?.data) ? payload?.data[0] : payload?.data;
 
   if (!payload || payload.code !== 0 || !data) {
+    const quota = isQuotaMessage(lastMessage);
     throw new DownloadError(
-      payload?.msg?.trim() || "TikTok menolak tautan ini.",
-      "unsupported",
+      quota
+        ? "Kuota gratis API TikTok (TikWM) sedang penuh untuk server ini."
+        : lastMessage || "TikTok menolak tautan ini.",
+      quota ? "rate_limited" : "unsupported",
       422,
-      "Pastikan tautan mengarah ke video publik, bukan profil, komentar, atau siaran langsung.",
+      quota
+        ? "Coba lagi beberapa saat lagi; sementara itu preview resmi TikTok tetap ditampilkan."
+        : "Pastikan tautan mengarah ke video publik, bukan profil, komentar, atau siaran langsung.",
     );
   }
 

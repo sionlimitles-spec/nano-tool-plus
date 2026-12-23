@@ -25,6 +25,7 @@ type ItunesResult = {
 type ItunesResponse = { resultCount?: number; results?: ItunesResult[] };
 
 const OEMBED_ENDPOINTS: Partial<Record<PlatformId, (url: string) => string>> = {
+  tiktok: (url) => `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`,
   youtube: (url) => `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
   spotify: (url) => `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
   soundcloud: (url) => `https://soundcloud.com/oembed?url=${encodeURIComponent(url)}&format=json`,
@@ -125,10 +126,17 @@ export async function oembedAdapter(
   }
 
   const labels: Partial<Record<PlatformId, string>> = {
+    tiktok: "TikTok",
     youtube: "YouTube",
     spotify: "Spotify",
     soundcloud: "SoundCloud",
     pinterest: "Pinterest",
+  };
+
+  const notes: Partial<Record<PlatformId, string>> = {
+    spotify: "Spotify tidak menyediakan berkas audio untuk diunduh. Buka lagu di aplikasi Spotify.",
+    tiktok:
+      "Preview resmi TikTok. Kuota gratis API TikWM untuk server ini sedang penuh, jadi berkas media belum bisa diunduh sekarang — coba lagi beberapa saat lagi.",
   };
 
   return {
@@ -141,10 +149,7 @@ export async function oembedAdapter(
     description: data.description,
     sourceUrl: url,
     options: [],
-    note:
-      platform === "spotify"
-        ? "Spotify tidak menyediakan berkas audio untuk diunduh. Buka lagu di aplikasi Spotify."
-        : "Preview saja. Berkas media butuh Cobalt atau API resmi platform.",
+    note: notes[platform] ?? "Preview saja. Berkas media butuh Cobalt atau API resmi platform.",
     previewOnly: true,
   };
 }
