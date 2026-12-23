@@ -662,8 +662,8 @@ function ResultCard({
           </div>
         ) : (
           <p className="mt-3.5 rounded-xl border border-dashed border-white/12 bg-white/[0.02] px-3 py-3 text-[11.5px] leading-relaxed text-white/45">
-            Belum ada berkas yang bisa diunduh dari tautan ini. Pakai tombol di bawah untuk membuka sumbernya, atau
-            aktifkan Cobalt di server untuk platform ini.
+            Belum ada berkas yang bisa diunduh dari tautan ini. Pakai tombol di bawah untuk membuka sumbernya,
+            atau coba lagi nanti.
           </p>
         )}
 
