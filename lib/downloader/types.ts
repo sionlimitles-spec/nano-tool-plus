@@ -16,7 +16,7 @@ export type MediaOption = {
 
 export type DownloadResult = {
   platform: PlatformId | null;
-  /** Nama adapter yang menjawab: tikwm, cobalt, oembed, opengraph, direct. */
+  /** Nama adapter yang menjawab: mis. fxtwitter, bilibili, bandcamp, oembed, direct. */
   provider: string;
   providerLabel: string;
   title: string;

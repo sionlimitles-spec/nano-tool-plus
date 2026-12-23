@@ -101,7 +101,7 @@ export async function opengraphAdapter(
 
   // Banyak platform mengembalikan halaman login/beranda dengan judul generik.
   // Lebih jujur menampilkan kegagalan daripada kartu "Instagram" tanpa isi.
-  const generic = /^(tiktok\s*[-–]\s*make your day|instagram|facebook|threads|twitter|x|reddit|pinterest|weibo|bilibili|douyin|xiaohongshu|soundcloud|bandcamp|terabox|pixiv)$/i;
+  const generic = /^(tiktok\s*[-–]\s*make your day|instagram|facebook|threads|twitter|x|reddit|pinterest|weibo|bilibili|douyin|xiaohongshu|soundcloud|bandcamp|terabox|pixiv|client challenge|just a moment\.{0,3})$/i;
 
   if (options.length === 0 && (!title || generic.test(title.trim()))) {
     throw new DownloadError(
@@ -126,7 +126,7 @@ export async function opengraphAdapter(
     note:
       options.some((option) => option.format === "mp4")
         ? "Tautan media diambil dari metadata halaman. Kalau gagal, buka sumbernya langsung."
-        : "Hanya preview. Platform ini butuh Cobalt atau API resmi untuk mengunduh berkasnya.",
+        : "Hanya preview. Platform ini tidak membuka berkas medianya untuk server.",
     previewOnly: !options.some((option) => option.format !== "jpg" && option.format !== "png"),
   };
 }

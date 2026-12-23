@@ -21,17 +21,17 @@ const ICONS = {
   info: InfoIcon,
 } as const;
 
-/** Warna aksen per jenis pesan, tanpa mengubah kontras teks. */
+/** Warna aksen per jenis pesan, memakai token tema. */
 const ACCENT = {
-  success: "text-emerald-200/90",
-  error: "text-red-200/90",
-  info: "text-white/80",
+  success: "text-success",
+  error: "text-danger",
+  info: "text-fg/80",
 } as const;
 
 const ICON_BG = {
-  success: "bg-emerald-400/12 border-emerald-300/20",
-  error: "bg-red-400/12 border-red-300/20",
-  info: "bg-white/[0.07] border-white/12",
+  success: "bg-emerald-400/12 border-emerald-400/25",
+  error: "bg-red-400/12 border-red-400/25",
+  info: "bg-fg/[0.07] border-hairline-2",
 } as const;
 
 export function ToastHost() {
@@ -63,8 +63,7 @@ export function ToastHost() {
           <div
             key={item.id}
             className={cn(
-              "flex max-w-sm items-center gap-2.5 rounded-2xl border border-white/10 px-3 py-2.5 text-[12.5px] text-white/90",
-              "bg-[#17171c]/92 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl",
+              "jelly flex max-w-sm items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[12.5px] text-fg/90",
               "animate-[ntp-toast-in_240ms_cubic-bezier(0.34,1.56,0.64,1)]",
             )}
           >

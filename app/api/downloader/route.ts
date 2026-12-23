@@ -6,7 +6,7 @@ import { allowRequest } from "@/lib/downloader/limit";
 
 export const dynamic = "force-dynamic";
 
-/** Kemampuan server: platform mana yang penuh dan apakah Cobalt aktif. */
+/** Kemampuan server: level tiap platform dan apakah Cobalt operator aktif. */
 export async function GET() {
   return NextResponse.json(capabilities(), {
     headers: { "cache-control": "public, max-age=120, s-maxage=300" },

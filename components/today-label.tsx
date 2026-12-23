@@ -18,7 +18,7 @@ export function TodayLabel() {
   }, []);
 
   return (
-    <p className="text-[12px] text-white/40" suppressHydrationWarning>
+    <p className="text-[12px] text-fg/45" suppressHydrationWarning>
       {label || "\u00a0"}
     </p>
   );

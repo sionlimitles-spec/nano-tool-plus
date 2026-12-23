@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { House, Info, LayoutGrid, type LucideIcon } from "lucide-react";
+import { play } from "@/lib/sound";
 
 type Tab = { href: string; label: string; Icon: LucideIcon };
 
@@ -14,7 +15,7 @@ const TABS: Tab[] = [
 
 /** Lebar acuan pill; skala dihitung dari lebar tombol / nilai ini. */
 const BASE_WIDTH = 100;
-const SPRING = "transform 620ms cubic-bezier(0.34, 1.56, 0.64, 1)";
+const SPRING = "transform 560ms cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 type Slot = { x: number; width: number };
 
@@ -111,6 +112,7 @@ export function BottomNav() {
       if (!target) return;
       setCurrent(index);
       if (target.href !== pathname) {
+        play("tab");
         buzz();
         router.push(target.href);
       }
@@ -123,8 +125,6 @@ export function BottomNav() {
     const bar = barRef.current;
     if (!bar) return;
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, moved: false };
-    setDragging(true);
-    setDragX(event.clientX - bar.getBoundingClientRect().left);
     try {
       bar.setPointerCapture(event.pointerId);
     } catch {
@@ -136,7 +136,13 @@ export function BottomNav() {
     const drag = dragRef.current;
     const bar = barRef.current;
     if (!drag || !bar || drag.pointerId !== event.pointerId) return;
-    if (Math.abs(event.clientX - drag.startX) > 6) drag.moved = true;
+    const dx = event.clientX - drag.startX;
+    if (!drag.moved) {
+      // Tap biasa tidak boleh menggeser pill; drag baru mulai setelah 6px.
+      if (Math.abs(dx) <= 6) return;
+      drag.moved = true;
+      setDragging(true);
+    }
     setDragX(event.clientX - bar.getBoundingClientRect().left);
   };
 
@@ -172,7 +178,7 @@ export function BottomNav() {
         width: BASE_WIDTH,
         transform: `translate3d(${
           dragging && dragX !== null ? dragX - slot.width / 2 : slot.x
-        }px, 0, 0) scaleX(${scale * (dragging ? 1.05 : 1)}) scaleY(${dragging ? 0.9 : 1})`,
+        }px, 0, 0) scaleX(${scale * (dragging ? 1.06 : 1)}) scaleY(${dragging ? 0.9 : 1})`,
         transformOrigin: "left center",
         transition: dragging || reduced ? "none" : SPRING,
       }
@@ -188,21 +194,17 @@ export function BottomNav() {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         style={{ touchAction: "none" }}
-        className="jelly pointer-events-auto relative flex w-full max-w-[23rem] items-center gap-0.5 rounded-full p-1.5 select-none"
+        className="liquid-nav pointer-events-auto relative flex w-full max-w-[23rem] items-center gap-0.5 rounded-full p-1.5 select-none"
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-8 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/45 to-transparent"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-fg/50 to-transparent"
         />
         <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
-          <span className="absolute -top-10 left-1/2 h-20 w-44 -translate-x-1/2 rounded-full bg-white/[0.06] blur-2xl" />
+          <span className="absolute -top-10 left-1/2 h-20 w-44 -translate-x-1/2 rounded-full bg-fg/[0.07] blur-2xl" />
         </span>
 
-        <span
-          aria-hidden
-          style={indicatorStyle}
-          className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-full bg-gradient-to-b from-white to-white/92 shadow-[0_10px_26px_-10px_rgba(0,0,0,0.85),inset_0_-1px_0_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.9)]"
-        />
+        <span aria-hidden style={indicatorStyle} className="nav-pill pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-full" />
 
         {TABS.map((tab, index) => {
           const active = visualIndex === index;
@@ -220,16 +222,22 @@ export function BottomNav() {
                 if (suppressClick.current) return;
                 go(index);
               }}
-              className={`press relative z-10 flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full ${
-                active ? "text-[#09090b]" : "text-white/55 hover:text-white/85"
+              className={`press relative z-10 flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full ${
+                active ? "text-fg" : "text-fg/62 hover:text-fg"
               }`}
             >
               <Icon
                 size={17}
-                strokeWidth={active ? 2.1 : 1.7}
-                className={`transition-transform duration-300 ${active ? "scale-[1.06]" : "scale-100"}`}
+                strokeWidth={active ? 2.15 : 1.75}
+                className={`shrink-0 transition-transform duration-300 ${
+                  active ? "scale-[1.06]" : "scale-100"
+                }`}
               />
-              <span className={`text-[11.5px] tracking-[-0.01em] ${active ? "font-semibold" : "font-medium"}`}>
+              <span
+                className={`truncate text-[11.5px] tracking-[-0.01em] ${
+                  active ? "font-semibold" : "font-medium"
+                }`}
+              >
                 {tab.label}
               </span>
             </button>

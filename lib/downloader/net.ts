@@ -157,40 +157,56 @@ export async function fetchJson<T>(url: string, options: FetchOptions = {}): Pro
   }
 }
 
-export async function fetchHtml(url: string, options: FetchOptions = {}): Promise<{ html: string; finalUrl: string; status: number }> {
+const CHALLENGE_PATTERN = /<title>\s*(Client Challenge|Just a moment\.{0,3}|Attention Required)[^<]*<\/title>/i;
+
+export async function fetchHtml(
+  url: string,
+  options: FetchOptions = {},
+): Promise<{ html: string; finalUrl: string; status: number }> {
   const { timeoutMs = 9000, maxBytes = 500_000 } = options;
-  const { controller, clear } = abortLater(timeoutMs);
 
-  try {
-    const response = await fetch(url, {
-      headers: {
-        "user-agent": BROWSER_UA,
-        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "accept-language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
-      },
-      signal: controller.signal,
-      cache: "no-store",
-      redirect: "follow",
-    });
+  // Sebagian situs (mis. Bandcamp) kadang menyajikan halaman "Client Challenge"
+  // secara acak; percobaan ulang singkat biasanya langsung mendapat halaman asli.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { controller, clear } = abortLater(timeoutMs);
 
-    if (response.status === 404) {
-      throw new DownloadError("Halaman tidak ditemukan di platform tersebut.", "not_found", 404);
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "user-agent": BROWSER_UA,
+          accept: "text/html",
+          "accept-language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+        redirect: "follow",
+      });
+
+      if (response.status === 404) {
+        throw new DownloadError("Halaman tidak ditemukan di platform tersebut.", "not_found", 404);
+      }
+      if (!response.ok) {
+        throw new DownloadError(
+          `Platform menjawab HTTP ${response.status}. Biasanya karena proteksi bot.`,
+          "provider_down",
+          502,
+        );
+      }
+
+      const html = await readCapped(response, maxBytes);
+      if (attempt < 2 && CHALLENGE_PATTERN.test(html.slice(0, 4000))) {
+        await new Promise((resolve) => setTimeout(resolve, 180 + attempt * 140));
+        continue;
+      }
+      return { html, finalUrl: response.url || url, status: response.status };
+    } catch (error) {
+      throw networkError(error, "Platform");
+    } finally {
+      clear();
     }
-    if (!response.ok) {
-      throw new DownloadError(
-        `Platform menjawab HTTP ${response.status}. Biasanya karena proteksi bot.`,
-        "provider_down",
-        502,
-      );
-    }
-
-    const html = await readCapped(response, maxBytes);
-    return { html, finalUrl: response.url || url, status: response.status };
-  } catch (error) {
-    throw networkError(error, "Platform");
-  } finally {
-    clear();
   }
+
+  throw new DownloadError("Platform terus menyajikan halaman verifikasi.", "provider_down", 502);
 }
 
 const PROXY_SUFFIXES = [
@@ -212,6 +228,10 @@ const PROXY_SUFFIXES = [
   "twimg.com",
   "mzstatic.com",
   "scdn.co",
+  "bcbits.com",
+  "pximg.net",
+  "bilivideo.cn",
+  "akamaized.net",
 ];
 
 /** Hanya CDN media yang dikenal yang boleh dilewatkan proxy unduhan. */

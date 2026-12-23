@@ -18,11 +18,29 @@ type CobaltResponse = {
   error?: { code?: string; context?: Record<string, unknown> } | string;
 };
 
+/**
+ * Cobalt hanya dipakai bila operator mengisi COBALT_API_URL (instance sendiri
+ * atau berlangganan). Tanpa itu, semua platform ditangani adapter publik.
+ */
 export function cobaltConfig(): { url: string; key?: string } | null {
   const url = (process.env.COBALT_API_URL ?? "").trim();
   if (!url) return null;
   return { url, key: (process.env.COBALT_API_KEY ?? "").trim() || undefined };
 }
+
+/** Platform yang secara historis ditangani Cobalt dengan baik. */
+export const COBALT_PLATFORMS: PlatformId[] = [
+  "tiktok",
+  "instagram",
+  "youtube",
+  "twitter",
+  "bilibili",
+  "douyin",
+  "pinterest",
+  "facebook",
+  "reddit",
+  "soundcloud",
+];
 
 function extensionOf(url: string, fallback: MediaFormat): MediaFormat {
   const match = /\.(mp4|webm|mp3|m4a|jpg|jpeg|png)(?:\?|$)/i.exec(url);
@@ -45,19 +63,14 @@ function formatFromType(type: string | undefined): MediaFormat {
   }
 }
 
-/**
- * Cobalt adalah satu API untuk banyak platform. Tidak ada instance publik yang
- * stabil, jadi alamatnya wajib diisi lewat COBALT_API_URL (dan COBALT_API_KEY
- * bila instance-nya memakai kunci).
- */
-export async function cobaltAdapter(url: string, platform: PlatformId, timeoutMs = 12000): Promise<DownloadResult> {
+export async function cobaltAdapter(url: string, platform: PlatformId, timeoutMs = 10000): Promise<DownloadResult> {
   const config = cobaltConfig();
   if (!config) {
     throw new DownloadError(
-      "Cobalt belum dikonfigurasi di server ini.",
+      "Cobalt tidak dikonfigurasi di server ini.",
       "unsupported",
       501,
-      "Isi COBALT_API_URL (dan COBALT_API_KEY) sebagai secret Worker untuk mengaktifkan unduhan platform ini.",
+      "Tanpa Cobalt, tautan tetap dicoba lewat adapter publik dan preview.",
     );
   }
 
@@ -103,7 +116,12 @@ export async function cobaltAdapter(url: string, platform: PlatformId, timeoutMs
       const format = formatFromType(item.type);
       options.push({
         id: `picker-${index + 1}`,
-        label: item.type === "audio" ? "Audio" : item.type === "image" ? `Gambar ${index + 1}` : `Berkas ${index + 1}`,
+        label:
+          item.type === "audio"
+            ? "Audio"
+            : item.type === "image"
+              ? `Gambar ${index + 1}`
+              : `Berkas ${index + 1}`,
         format,
         url: item.url,
         proxy: isProxyable(item.url),
@@ -145,7 +163,7 @@ export async function cobaltAdapter(url: string, platform: PlatformId, timeoutMs
     title: payload.filename?.replace(/\.[a-z0-9]+$/i, "") || "Media",
     sourceUrl: url,
     options,
-    note: "Berkas diteruskan langsung dari instance Cobalt.",
+    note: "Berkas diteruskan langsung dari instance Cobalt milik operator.",
     previewOnly: false,
   };
 }

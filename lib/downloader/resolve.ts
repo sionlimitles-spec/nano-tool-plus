@@ -1,10 +1,16 @@
 import { assertPublicUrl } from "./net";
 import { DownloadError, type DownloadResult } from "./types";
 import { PLATFORM_MAP, PLATFORMS, detectPlatform, normalizeUrl, type PlatformId } from "./platforms";
-import { cobaltAdapter, cobaltConfig } from "./adapters/cobalt";
+import { bandcampAdapter } from "./adapters/bandcamp";
+import { bilibiliAdapter } from "./adapters/bilibili";
+import { COBALT_PLATFORMS, cobaltAdapter, cobaltConfig } from "./adapters/cobalt";
 import { directAdapter } from "./adapters/direct";
+import { fxtwitterAdapter } from "./adapters/fxtwitter";
+import { invidiousAdapter } from "./adapters/invidious";
 import { hasOembed, oembedAdapter } from "./adapters/oembed";
 import { opengraphAdapter } from "./adapters/opengraph";
+import { pixivAdapter } from "./adapters/pixiv";
+import { spotifyAdapter } from "./adapters/spotify";
 import { tiktokAdapter, tiktokPreviewAdapter } from "./adapters/tiktok";
 
 const CACHE_TTL_MS = 90_000;
@@ -34,11 +40,15 @@ function hintFor(platform: PlatformId | null, errors: DownloadError[]): string |
   const explicit = errors.find((error) => error.hint)?.hint;
   if (explicit) return explicit;
 
-  if (platform && PLATFORM_MAP[platform]?.cobalt && !cobaltConfig()) {
-    return "Platform ini bisa diunduh penuh setelah COBALT_API_URL diisi di server.";
-  }
   if (platform) {
-    return `Buka tautan aslinya di ${PLATFORM_MAP[platform].label} bila preview tidak muncul.`;
+    const info = PLATFORM_MAP[platform];
+    if (info.level === "preview") {
+      return `${info.label} membatasi akses berkas dari server. Buka tautan aslinya untuk mengunduh manual.`;
+    }
+    if (info.level === "partial") {
+      return `${info.label} hanya menyediakan cuplikan atau stream terpisah. Coba lagi beberapa saat lagi.`;
+    }
+    return `Layanan publik untuk ${info.label} sedang tidak merespons. Coba lagi beberapa saat lagi.`;
   }
   return "Pastikan tautan berisi ID media, bukan halaman utama atau hasil pencarian.";
 }
@@ -50,10 +60,33 @@ export type ResolveInput = {
   debug?: boolean;
 };
 
+type Step = { adapter: string; run: () => Promise<DownloadResult> };
+
+/** Batas waktu per langkah dan total, supaya satu penyedia lambat tidak menggantung permintaan. */
+const STEP_BUDGET_MS = 11_000;
+const TOTAL_BUDGET_MS = 22_000;
+
+async function withTimeout<T>(task: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new DownloadError(`${label} tidak merespons tepat waktu.`, "provider_down", 504)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
- * Urutan percobaan: berkas langsung → adapter penuh (TikTok/Cobalt) → oEmbed →
- * Open Graph. Setiap kegagalan dikumpulkan, bukan dilempar, supaya satu API
- * yang mati tidak menggagalkan seluruh permintaan.
+ * Urutan: berkas langsung → adapter publik sesuai platform → Cobalt (bila
+ * operator mengisinya) → oEmbed/iTunes → Open Graph. Kegagalan satu sumber
+ * dikumpulkan supaya satu layanan yang mati tidak menggagalkan permintaan.
  */
 export async function resolveDownload(input: ResolveInput): Promise<DownloadResult> {
   const normalized = normalizeUrl(input.url);
@@ -87,12 +120,18 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
     return { ...value, attempts: [...attempts] };
   };
 
-  const attempt = async (
-    adapter: string,
-    run: () => Promise<DownloadResult>,
-  ): Promise<DownloadResult | null> => {
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+
+  const attempt = async ({ adapter, run }: Step): Promise<DownloadResult | null> => {
+    const remaining = deadline - Date.now();
+    if (remaining < 500) {
+      const problem = new DownloadError(`${adapter} dilewati karena batas waktu habis.`, "provider_down", 504);
+      errors.push(problem);
+      attempts.push({ adapter, code: problem.code, message: problem.message });
+      return null;
+    }
     try {
-      return await run();
+      return await withTimeout(run(), Math.min(STEP_BUDGET_MS, remaining), adapter);
     } catch (error) {
       const problem =
         error instanceof DownloadError
@@ -108,43 +147,45 @@ export async function resolveDownload(input: ResolveInput): Promise<DownloadResu
     }
   };
 
-  if (platform === "tiktok") {
-    const result = await attempt("tikwm", () => tiktokAdapter(canonical));
-    if (result) {
-      writeCache(canonical, result);
-      return finish(result);
-    }
+  const steps: Step[] = [];
 
-    const preview = await attempt("tikmate", () => tiktokPreviewAdapter(canonical));
-    if (preview) {
-      writeCache(canonical, preview);
-      return finish(preview);
-    }
+  if (platform === "tiktok") {
+    steps.push({ adapter: "tikwm", run: () => tiktokAdapter(canonical) });
+    steps.push({ adapter: "tikmate", run: () => tiktokPreviewAdapter(canonical) });
+  } else if (platform === "twitter") {
+    steps.push({ adapter: "fxtwitter", run: () => fxtwitterAdapter(canonical) });
+  } else if (platform === "bilibili") {
+    steps.push({ adapter: "bilibili", run: () => bilibiliAdapter(canonical) });
+  } else if (platform === "bandcamp") {
+    steps.push({ adapter: "bandcamp", run: () => bandcampAdapter(canonical) });
+  } else if (platform === "spotify") {
+    steps.push({ adapter: "spotify-embed", run: () => spotifyAdapter(canonical) });
+  } else if (platform === "youtube") {
+    steps.push({ adapter: "invidious", run: () => invidiousAdapter(canonical) });
+  } else if (platform === "pixiv") {
+    steps.push({ adapter: "pixiv", run: () => pixivAdapter(canonical) });
   }
 
-  if (platform && PLATFORM_MAP[platform]?.cobalt && cobaltConfig()) {
-    const result = await attempt("cobalt", () => cobaltAdapter(canonical, platform));
-    if (result) {
-      writeCache(canonical, result);
-      return finish(result);
-    }
+  if (platform && COBALT_PLATFORMS.includes(platform) && cobaltConfig()) {
+    steps.push({ adapter: "cobalt", run: () => cobaltAdapter(canonical, platform) });
   }
 
   if (platform && hasOembed(platform)) {
-    const result = await attempt("oembed", () => oembedAdapter(canonical, platform));
+    steps.push({ adapter: "oembed", run: () => oembedAdapter(canonical, platform) });
+  }
+
+  steps.push({ adapter: "opengraph", run: () => opengraphAdapter(canonical, platform) });
+
+  for (const step of steps) {
+    const result = await attempt(step);
     if (result) {
       writeCache(canonical, result);
       return finish(result);
     }
   }
 
-  const graph = await attempt("opengraph", () => opengraphAdapter(canonical, platform));
-  if (graph) {
-    writeCache(canonical, graph);
-    return finish(graph);
-  }
-
-  const primary = errors[0];
+  const previewError = errors.find((error) => error.code === "not_found");
+  const primary = previewError ?? errors[0];
   throw new DownloadError(
     primary?.message ?? "Tidak ada sumber yang bisa membaca tautan ini.",
     primary?.code ?? "unsupported",
@@ -158,21 +199,18 @@ export type Capabilities = {
   platforms: Array<{
     id: PlatformId;
     label: string;
-    level: "full" | "preview";
-    cobalt: boolean;
+    level: "full" | "partial" | "preview";
     note: string;
   }>;
 };
 
 export function capabilities(): Capabilities {
-  const cobalt = Boolean(cobaltConfig());
   return {
-    cobalt,
+    cobalt: Boolean(cobaltConfig()),
     platforms: PLATFORMS.map((platform) => ({
       id: platform.id,
       label: platform.label,
       level: platform.level,
-      cobalt: platform.cobalt && cobalt,
       note: platform.note,
     })),
   };

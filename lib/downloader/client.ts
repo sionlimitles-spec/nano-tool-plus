@@ -4,8 +4,7 @@ import type { DownloadResult } from "./types";
 export type CapabilityPlatform = {
   id: PlatformId;
   label: string;
-  level: "full" | "preview";
-  cobalt: boolean;
+  level: "full" | "partial" | "preview";
   note: string;
 };
 

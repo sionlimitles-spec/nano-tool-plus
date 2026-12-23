@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
 import { DownloaderView } from "@/components/downloader/downloader-view";
+import { isPlatformId } from "@/lib/downloader/platforms";
 
 export const metadata: Metadata = {
-  title: "Media Downloader",
+  title: "All Downloader",
   description:
-    "Tempel satu tautan, platform dikenali otomatis. Preview, pilihan format, dan riwayat unduhan tersimpan di perangkat.",
+    "Satu kolom untuk 18 platform: tempel tautan, platform dikenali otomatis. Preview, pilihan format, dan riwayat unduhan tersimpan di perangkat.",
 };
 
-export default function DownloaderPage() {
-  return <DownloaderView />;
+type PageProps = {
+  searchParams: Promise<{ platform?: string | string[] }>;
+};
+
+export default async function DownloaderPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const raw = Array.isArray(params.platform) ? params.platform[0] : params.platform;
+  const initialPlatform = isPlatformId(raw) ? raw : null;
+
+  return <DownloaderView initialPlatform={initialPlatform} />;
 }

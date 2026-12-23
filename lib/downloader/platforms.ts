@@ -1,7 +1,7 @@
 /**
- * Daftar platform yang dikenali Media Downloader. Modul ini murni (tanpa API
+ * Daftar platform yang dikenali All Downloader. Modul ini murni (tanpa API
  * Node) supaya bisa dipakai di server untuk validasi maupun di browser untuk
- * deteksi langsung saat pengguna mengetik.
+ * deteksi langsung saat pengguna mengetik atau menempel tautan.
  */
 
 export const PLATFORM_IDS = [
@@ -28,11 +28,11 @@ export const PLATFORM_IDS = [
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 
 /**
- * `full`   — media bisa diunduh langsung tanpa kunci API.
- * `preview`— judul, sampul, dan tautan sumber tersedia; berkas media butuh
- *            Cobalt atau API resmi platform.
+ * `full`    — berkas media utama bisa diunduh tanpa kunci API.
+ * `partial` — hanya sebagian: cuplikan resmi, atau audio dan video terpisah.
+ * `preview` — judul, sampul, dan tautan sumber; berkas dibatasi platform.
  */
-export type PlatformLevel = "full" | "preview";
+export type PlatformLevel = "full" | "partial" | "preview";
 
 export type Platform = {
   id: PlatformId;
@@ -41,12 +41,8 @@ export type Platform = {
   icon: string;
   hosts: string[];
   level: PlatformLevel;
-  /** Bisa naik ke unduhan penuh bila COBALT_API_URL diisi. */
-  cobalt: boolean;
   note: string;
   examples: string[];
-  /** Halaman preset di /tools/downloader/<id>. */
-  preset: boolean;
 };
 
 export const PLATFORMS: Platform[] = [
@@ -56,10 +52,8 @@ export const PLATFORMS: Platform[] = [
     icon: "music-2",
     hosts: ["tiktok.com", "vt.tiktok.com", "vm.tiktok.com"],
     level: "full",
-    cobalt: true,
-    note: "Video tanpa watermark, audio MP3, dan sampul. Bila kuota gratis TikWM habis, tampil preview resmi TikTok.",
-    examples: ["https://www.tiktok.com/@tiktok/video/7106594312292453675", "https://vt.tiktok.com/ZM6abc123/"],
-    preset: true,
+    note: "Video tanpa watermark, audio MP3, dan sampul lewat layanan publik TikWM. Bila kuota gratisnya penuh, tampil preview resmi TikTok.",
+    examples: ["https://www.tiktok.com/@tiktok/video/7106594312292453675"],
   },
   {
     id: "instagram",
@@ -67,54 +61,44 @@ export const PLATFORMS: Platform[] = [
     icon: "camera",
     hosts: ["instagram.com", "instagr.am"],
     level: "preview",
-    cobalt: true,
-    note: "Preview tanpa login. Reel, foto, dan carousel butuh Cobalt.",
-    examples: ["https://www.instagram.com/reel/…", "https://www.instagram.com/p/…"],
-    preset: true,
+    note: "Instagram membatasi akses server tanpa login. Yang tampil hanya preview dan tautan sumber.",
+    examples: ["https://www.instagram.com/reel/…"],
   },
   {
     id: "youtube",
     label: "YouTube",
     icon: "circle-play",
     hosts: ["youtube.com", "youtu.be", "music.youtube.com", "m.youtube.com"],
-    level: "preview",
-    cobalt: true,
-    note: "Judul dan sampul gratis. Unduh video atau audio butuh Cobalt.",
-    examples: ["https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/shorts/…"],
-    preset: true,
+    level: "partial",
+    note: "Lewat instance Invidious publik: audio atau video tanpa suara (berkas terpisah). Judul dan sampul selalu tersedia lewat oEmbed.",
+    examples: ["https://youtu.be/dQw4w9WgXcQ"],
   },
   {
     id: "twitter",
     label: "Twitter / X",
     icon: "feather",
     hosts: ["twitter.com", "x.com", "t.co", "mobile.twitter.com"],
-    level: "preview",
-    cobalt: true,
-    note: "Video X butuh Cobalt; tanpa itu hanya preview.",
-    examples: ["https://x.com/…/status/…"],
-    preset: false,
+    level: "full",
+    note: "Video dan foto diambil dari API publik FxTwitter tanpa kunci API.",
+    examples: ["https://x.com/SpaceX/status/1841206275088290279"],
   },
   {
     id: "spotify",
     label: "Spotify",
     icon: "disc-3",
     hosts: ["open.spotify.com", "spotify.link", "spotify.com"],
-    level: "preview",
-    cobalt: false,
-    note: "Spotify tidak menyediakan unduhan audio; yang tampil hanya preview resmi.",
+    level: "partial",
+    note: "Cuplikan audio resmi 30 detik plus judul, artis, dan sampul. Lagu penuh tidak disediakan Spotify untuk pihak ketiga.",
     examples: ["https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"],
-    preset: true,
   },
   {
     id: "bilibili",
     label: "Bilibili",
     icon: "tv",
     hosts: ["bilibili.com", "b23.tv", "m.bilibili.com"],
-    level: "preview",
-    cobalt: true,
-    note: "Butuh Cobalt; API publik Bilibili menolak permintaan tanpa tanda tangan.",
-    examples: ["https://www.bilibili.com/video/BV…"],
-    preset: false,
+    level: "full",
+    note: "Halaman publik dan endpoint playurl HTML5 memberi video MP4 dengan suara hingga 720P.",
+    examples: ["https://www.bilibili.com/video/BV1LmSNzJEdQ"],
   },
   {
     id: "douyin",
@@ -122,10 +106,8 @@ export const PLATFORMS: Platform[] = [
     icon: "music",
     hosts: ["douyin.com", "v.douyin.com", "iesdouyin.com"],
     level: "preview",
-    cobalt: false,
     note: "Douyin butuh API khusus; saat ini hanya preview dan tautan sumber.",
     examples: ["https://v.douyin.com/…"],
-    preset: true,
   },
   {
     id: "rednote",
@@ -133,10 +115,8 @@ export const PLATFORMS: Platform[] = [
     icon: "book-heart",
     hosts: ["xiaohongshu.com", "xhslink.com", "xhs.cn"],
     level: "preview",
-    cobalt: false,
     note: "Xiaohongshu membatasi akses tanpa aplikasi; hanya preview.",
-    examples: ["https://www.xiaohongshu.com/explore/…", "https://xhslink.com/…"],
-    preset: false,
+    examples: ["https://www.xiaohongshu.com/explore/…"],
   },
   {
     id: "threads",
@@ -144,10 +124,8 @@ export const PLATFORMS: Platform[] = [
     icon: "at-sign",
     hosts: ["threads.net", "threads.com"],
     level: "preview",
-    cobalt: false,
     note: "Preview dan tautan sumber; media butuh API sendiri.",
     examples: ["https://www.threads.net/@…/post/…"],
-    preset: false,
   },
   {
     id: "pinterest",
@@ -155,21 +133,17 @@ export const PLATFORMS: Platform[] = [
     icon: "pin",
     hosts: ["pinterest.com", "pin.it", "id.pinterest.com"],
     level: "preview",
-    cobalt: true,
-    note: "Sampul pin tampil; video pin butuh Cobalt.",
-    examples: ["https://pin.it/…", "https://www.pinterest.com/pin/…"],
-    preset: true,
+    note: "Judul, sampul, dan tautan pin lewat oEmbed publik. Video pin tidak tersedia tanpa login.",
+    examples: ["https://pin.it/…"],
   },
   {
     id: "applemusic",
     label: "Apple Music",
     icon: "music",
     hosts: ["music.apple.com", "itunes.apple.com"],
-    level: "preview",
-    cobalt: false,
-    note: "Metadata dari iTunes; tersedia cuplikan audio resmi 30 detik.",
+    level: "partial",
+    note: "Metadata dari iTunes plus cuplikan audio resmi 30 detik.",
     examples: ["https://music.apple.com/us/album/…/1440833098?i=1440833100"],
-    preset: false,
   },
   {
     id: "facebook",
@@ -177,32 +151,26 @@ export const PLATFORMS: Platform[] = [
     icon: "thumbs-up",
     hosts: ["facebook.com", "fb.watch", "m.facebook.com", "web.facebook.com"],
     level: "preview",
-    cobalt: true,
-    note: "Video Facebook butuh Cobalt atau login.",
-    examples: ["https://www.facebook.com/watch/?v=…", "https://fb.watch/…"],
-    preset: false,
+    note: "Facebook memblokir akses media tanpa login; hanya preview bila tersedia.",
+    examples: ["https://www.facebook.com/watch/?v=…"],
   },
   {
     id: "bandcamp",
     label: "Bandcamp",
     icon: "radio",
     hosts: ["bandcamp.com"],
-    level: "preview",
-    cobalt: false,
-    note: "Preview halaman; unduhan resmi hanya dari pembelian di Bandcamp.",
-    examples: ["https://artist.bandcamp.com/track/…"],
-    preset: false,
+    level: "full",
+    note: "Lagu yang bisa diputar publik diunduh sebagai MP3 128 kbps langsung dari halaman Bandcamp.",
+    examples: ["https://sleepingatlast.bandcamp.com/track/saturn"],
   },
   {
     id: "pixiv",
     label: "Pixiv",
     icon: "palette",
     hosts: ["pixiv.net"],
-    level: "preview",
-    cobalt: false,
-    note: "Pixiv memerlukan login untuk banyak karya; hanya preview.",
+    level: "partial",
+    note: "Ilustrasi tunggal yang terbuka untuk tamu bisa diunduh. Karya multi-halaman atau terbatas hanya preview.",
     examples: ["https://www.pixiv.net/artworks/…"],
-    preset: false,
   },
   {
     id: "reddit",
@@ -210,10 +178,8 @@ export const PLATFORMS: Platform[] = [
     icon: "message-circle",
     hosts: ["reddit.com", "redd.it", "old.reddit.com"],
     level: "preview",
-    cobalt: true,
-    note: "Reddit memblokir akses tanpa kunci; video butuh Cobalt.",
-    examples: ["https://www.reddit.com/r/…/comments/…"],
-    preset: false,
+    note: "Reddit memblokir JSON publik dari server; judul dan penulis tampil lewat oEmbed.",
+    examples: ["https://www.reddit.com/r/leagueoflegends/comments/1c9k9x/"],
   },
   {
     id: "terabox",
@@ -221,10 +187,8 @@ export const PLATFORMS: Platform[] = [
     icon: "hard-drive-download",
     hosts: ["terabox.com", "1024terabox.com", "teraboxapp.com", "freeterabox.com"],
     level: "preview",
-    cobalt: false,
     note: "TeraBox butuh API berbayar untuk tautan unduhan langsung.",
     examples: ["https://www.terabox.com/s/…"],
-    preset: false,
   },
   {
     id: "soundcloud",
@@ -232,10 +196,8 @@ export const PLATFORMS: Platform[] = [
     icon: "cloud",
     hosts: ["soundcloud.com", "snd.sc", "on.soundcloud.com"],
     level: "preview",
-    cobalt: true,
-    note: "Metadata gratis; unduh audio butuh Cobalt.",
-    examples: ["https://soundcloud.com/…"],
-    preset: false,
+    note: "Judul, sampul, dan penulis lewat oEmbed. Stream SoundCloud memakai HLS bertanda tangan sehingga berkas penuh tidak tersedia.",
+    examples: ["https://soundcloud.com/forss/flickermood"],
   },
   {
     id: "weibo",
@@ -243,10 +205,8 @@ export const PLATFORMS: Platform[] = [
     icon: "rss",
     hosts: ["weibo.com", "weibo.cn", "m.weibo.cn", "video.weibo.com"],
     level: "preview",
-    cobalt: false,
-    note: "Weibo memerlukan cookie khusus; hanya preview.",
+    note: "Weibo memasang verifikasi pengunjung; hanya preview bila halaman terbuka.",
     examples: ["https://m.weibo.cn/detail/…"],
-    preset: false,
   },
 ];
 
@@ -258,7 +218,11 @@ export const PLATFORM_MAP: Record<PlatformId, Platform> = PLATFORMS.reduce(
   {} as Record<PlatformId, Platform>,
 );
 
-export const PRESET_PLATFORMS = PLATFORMS.filter((platform) => platform.preset);
+export const LEVEL_LABEL: Record<PlatformLevel, string> = {
+  full: "Siap unduh",
+  partial: "Sebagian",
+  preview: "Preview",
+};
 
 export function isPlatformId(value: string | null | undefined): value is PlatformId {
   return typeof value === "string" && (PLATFORM_IDS as readonly string[]).includes(value);
@@ -304,5 +268,5 @@ export function detectPlatform(raw: string | null | undefined): PlatformId | nul
 }
 
 export function platformHref(id: PlatformId): string {
-  return `/tools/downloader/${id}`;
+  return `/tools/downloader?platform=${id}`;
 }

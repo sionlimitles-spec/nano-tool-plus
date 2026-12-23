@@ -11,13 +11,13 @@ const enabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 export function AccountPanel() {
   if (!enabled) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-hairline bg-white/[0.015] px-4 py-3.5">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-white/[0.03] text-white/40">
+      <div className="flex items-start gap-3 rounded-2xl border border-hairline bg-fg/[0.015] px-4 py-3.5">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-fg/[0.03] text-fg/40">
           <UserRound size={15} strokeWidth={1.7} />
         </span>
         <div>
-          <p className="text-[12.5px] font-medium text-white/75">Akun belum diaktifkan</p>
-          <p className="text-[11.5px] leading-relaxed text-white/35">
+          <p className="text-[12.5px] font-medium text-fg/75">Akun belum diaktifkan</p>
+          <p className="text-[11.5px] leading-relaxed text-fg/40">
             Temp Mail tetap bisa dipakai tanpa akun. Login hanya dibutuhkan untuk menyimpan inbox
             lintas perangkat nanti.
           </p>
@@ -36,15 +36,15 @@ function ClerkAccount() {
   const { isLoaded, isSignedIn } = useUser();
 
   if (!isLoaded) {
-    return <div className="h-[68px] animate-pulse rounded-2xl border border-hairline bg-card/60" />;
+    return <div className="h-[68px] rounded-2xl border border-hairline bg-card/60 shimmer" />;
   }
 
   if (isSignedIn) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3.5">
         <div>
-          <p className="text-[12.5px] font-medium text-white/85">Kamu sudah masuk</p>
-          <p className="text-[11.5px] text-white/35">Sinkronisasi lintas perangkat siap dipakai.</p>
+          <p className="text-[12.5px] font-medium text-fg/85">Kamu sudah masuk</p>
+          <p className="text-[11.5px] text-fg/40">Sinkronisasi lintas perangkat siap dipakai.</p>
         </div>
         <UserButton />
       </div>
@@ -54,13 +54,13 @@ function ClerkAccount() {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3.5">
       <div>
-        <p className="text-[12.5px] font-medium text-white/85">Masuk untuk sinkronisasi</p>
-        <p className="text-[11.5px] text-white/35">Google, GitHub, atau email. Opsional.</p>
+        <p className="text-[12.5px] font-medium text-fg/85">Masuk untuk sinkronisasi</p>
+        <p className="text-[11.5px] text-fg/40">Google, GitHub, atau email. Opsional.</p>
       </div>
       <SignInButton mode="modal">
         <button
           type="button"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-2 text-[11.5px] font-medium text-white/85 transition hover:bg-white/[0.1]"
+          className="press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-hairline-2 bg-fg/[0.06] px-3 py-2 text-[11.5px] font-medium text-fg/85 hover:bg-fg/[0.1]"
         >
           <LogIn size={13} strokeWidth={2} />
           Masuk

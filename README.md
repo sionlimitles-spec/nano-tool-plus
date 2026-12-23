@@ -1,7 +1,7 @@
 # Nano Tool+
 
 Kumpulan alat kecil sekali pakai. Tool aktif: **Temp Mail** — email sementara, kotak masuk
-auto-refresh, pencarian, dan tombol salin OTP — dan **Media Downloader** — satu kolom untuk 18
+auto-refresh, pencarian, dan tombol salin OTP — dan **All Downloader** — satu kolom untuk 18
 platform dengan deteksi otomatis, preview, pilihan format, serta riwayat lokal.
 
 - Next.js 16 (App Router) + React 19 + TypeScript
@@ -9,8 +9,10 @@ platform dengan deteksi otomatis, preview, pilihan format, serta riwayat lokal.
 - Cloudflare Workers lewat `@opennextjs/cloudflare`
 - Neon Postgres + Drizzle ORM (tabel feedback & statistik tool)
 - Clerk (opsional), Resend (feedback), UploadThing (fondasi upload)
-- Tema gelap monokrom dengan ambient glow, gradient border, tanpa emoji, ikon `lucide-react`,
-  bottom nav kaca jeli 3 tab yang bisa digeser
+- Tema gelap dan terang (tersimpan di `localStorage`), ambient glow, gradient border, tanpa emoji,
+  ikon `lucide-react`, bottom nav liquid glass 3 tab yang bisa digeser
+- Animasi transform/opacity dengan `prefers-reduced-motion`, shimmer skeleton, dan efek suara
+  Web Audio API tanpa berkas eksternal plus tombol mute
 
 ## Struktur
 
@@ -19,10 +21,10 @@ app/
   layout.tsx               shell global: ambient glow, provider, bottom nav, toast
   template.tsx             transisi halaman
   page.tsx                 Beranda (hero video, aksi cepat, riwayat)
-  tools/page.tsx           katalog tool aktif, 6 downloader, 8 "segera hadir"
+  tools/page.tsx           katalog tool aktif dan 8 "segera hadir"
   tools/temp-mail/page.tsx halaman Temp Mail
-  tools/downloader/page.tsx            All Downloader (18 platform)
-  tools/downloader/[platform]/page.tsx 6 preset: tiktok, instagram, youtube, spotify, douyin, pinterest
+  tools/downloader/page.tsx            All Downloader (18 platform dalam satu grid)
+  tools/downloader/[platform]/page.tsx pengalihan alamat lama ke ?platform=
   info/page.tsx            tentang, privasi, changelog, feedback
   api/tempmail/            proxy provider email (domains, providers, accounts, token, messages)
   api/downloader/route.ts  resolve tautan (POST) + kapabilitas platform (GET)
@@ -30,20 +32,25 @@ app/
   api/feedback/            simpan ke Neon + kirim lewat Resend
   api/uploadthing/         route handler UploadThing
 components/
-  bottom-nav.tsx           nav 3 tab, pill geser + drag, liquid glass
+  bottom-nav.tsx           nav 3 tab, pill kaca geser + drag, liquid glass
+  theme-provider.tsx       tema gelap/terang di localStorage (ntp:theme)
+  theme-toggle.tsx         sakelar tema dengan partikel di dalam thumb
+  sound-toggle.tsx         tombol mute/unmute efek suara
+  page-controls.tsx        kontrol global di header tiap halaman
   hero.tsx                 video banner, poster, hormati reduced-motion
-  downloader/              tampilan downloader, ikon platform
+  downloader/              All Downloader, ikon platform
   tempmail/                tampilan inbox, drawer pesan, penyimpanan lokal
   tool-card.tsx, toast.tsx, feedback-form.tsx, account-panel.tsx
 lib/
-  downloader/platforms.ts  daftar 18 platform, normalisasi URL, deteksi otomatis
-  downloader/resolve.ts    orkestrator adapter + cache singkat
-  downloader/adapters/     tikwm, cobalt, oembed, opengraph, direct
+  downloader/platforms.ts  daftar 18 platform, level dukungan, deteksi otomatis
+  downloader/resolve.ts    orkestrator adapter + cache singkat + fallback
+  downloader/adapters/     tikwm, fxtwitter, bilibili, invidious, bandcamp, spotify, pixiv, cobalt, oembed, opengraph, direct
   downloader/net.ts        fetch ber-timeout, guard SSRF, allowlist CDN
   downloader/limit.ts      rate limit per IP
   tempmail/provider.ts     adaptor Mail.tm / Mail.gw / Guerrilla Mail
   tempmail/client.ts       klien fetch untuk browser
   tempmail/store.ts        localStorage (maks 5 inbox)
+  sound.ts                 efek suara Web Audio API (ntp:sound)
   otp.ts, recent.ts, site.ts, schema.ts, db.ts, utils.ts
 public/
   banner.mp4, banner-poster.jpg
@@ -90,33 +97,47 @@ Cloudflare Workers Builds. `next build` sendiri tetap bisa di HP untuk memeriksa
 | `FEEDBACK_TO_EMAIL` | tidak | tujuan notifikasi feedback |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | tidak | tanpa ini blok akun disembunyikan |
 | `CLERK_SECRET_KEY` | tidak | dipakai bila Clerk diaktifkan |
-| `COBALT_API_URL` | tidak | endpoint Cobalt (API v10) untuk unduhan penuh platform selain TikTok |
+| `COBALT_API_URL` | tidak | instance Cobalt milik operator (opsional); tanpa ini semua platform memakai parser publik |
 | `COBALT_API_KEY` | tidak | header `Authorization: Api-Key <key>` bila instance Cobalt memakainya |
+| `INVIDIOUS_URLS` | tidak | instance Invidious tambahan untuk YouTube, dipisah koma |
 
 Di produksi semua nilai di atas menjadi **secret Worker**, bukan file `.env`.
 
-## Media Downloader: kemampuan per platform
+## All Downloader: kemampuan per platform
 
 `POST /api/downloader` menerima `{ url, platform? }`. Platform dideteksi dari host tautan (bukan
-dari klaim klien). Urutan adapter: berkas langsung → TikWM (TikTok) → Cobalt (bila
-`COBALT_API_URL` diisi) → oEmbed/iTunes → Open Graph. Kegagalan satu adapter dikumpulkan, tidak
-menggagalkan seluruh permintaan.
+dari klaim klien). Urutan adapter: berkas langsung → parser publik sesuai platform → Cobalt (hanya
+bila `COBALT_API_URL` diisi operator) → oEmbed/iTunes → Open Graph. Kegagalan satu adapter
+dikumpulkan, tidak menggagalkan seluruh permintaan. **Tidak ada kunci API berbayar yang wajib.**
 
-| Kemampuan | Platform | Sumber |
+| Kemampuan | Platform | Sumber tanpa kunci |
 |---|---|---|
-| **Penuh** (video tanpa watermark, MP3, sampul) | TikTok | TikWM, tanpa kunci API |
-| **Preview** saat kuota TikWM habis | TikTok | TikMate (judul, sampul, penulis) → oEmbed resmi |
-| **Preview** (judul, sampul, tautan sumber) | YouTube, Spotify, SoundCloud, Pinterest, Apple Music (plus cuplikan audio 30 detik dari iTunes) | oEmbed / iTunes |
-| **Preview** + siap naik penuh bila Cobalt aktif | Instagram, YouTube, Twitter/X, Bilibili, Pinterest, Facebook, Reddit, SoundCloud, TikTok | Cobalt |
-| **Preview saja** (butuh API berbayar/khusus) | Douyin, RedNote, Threads, Bandcamp, Pixiv, TeraBox, Weibo | Open Graph |
+| **Penuh** | TikTok | TikWM (video tanpa watermark, MP3, sampul); turun ke TikMate/oEmbed bila kuota gratis habis |
+| **Penuh** | Twitter / X | FxTwitter (`api.fxtwitter.com`): video MP4, GIF, foto resolusi penuh |
+| **Penuh** | Bilibili | Halaman publik + `x/player/playurl` HTML5 (MP4 dengan suara hingga 720P) |
+| **Penuh** | Bandcamp | `data-tralbum` di halaman lagu (MP3 128 kbps untuk lagu yang bisa diputar publik) |
+| **Sebagian** | YouTube | Instance Invidious publik: audio atau video tanpa suara (stream terpisah); oEmbed untuk judul/sampul |
+| **Sebagian** | Spotify | Halaman embed resmi: cuplikan audio 30 detik + metadata |
+| **Sebagian** | Apple Music | iTunes lookup: cuplikan audio 30 detik + sampul |
+| **Sebagian** | Pixiv | AJAX publik: ilustrasi tunggal yang terbuka untuk tamu; multi-halaman/terbatas hanya preview |
+| **Preview** | Instagram, Douyin, RedNote, Threads, Pinterest, Facebook, Reddit, TeraBox, SoundCloud, Weibo | oEmbed / Open Graph (judul, sampul, tautan sumber) — berkas dibatasi proteksi platform sumber |
 
-Catatan kejujuran: TikTok memakai kuota gratis TikWM yang dihitung per IP. Worker Cloudflare
-berbagi IP egress dengan banyak aplikasi, jadi kuota 10.000 permintaan/hari itu bisa habis dan
-saat itu TikTok turun ke preview (TikMate/oEmbed) dengan pesan yang jelas. Instagram, Twitter/X,
-Douyin, dan sejenisnya kerap mengembalikan HTTP 429 atau halaman login ke IP datacenter,
-sehingga preview bisa gagal dan UI menampilkan pesan yang jelas beserta tombol buka tautan.
-Open Graph dipakai sebagai jaring terakhir dan menolak halaman generik tanpa isi. Tidak ada
-instance Cobalt publik yang stabil; karena itu Cobalt bersifat opsional lewat env, bukan bawaan.
+Catatan kejujuran:
+
+- TikTok memakai kuota gratis TikWM yang dihitung per IP. Worker Cloudflare berbagi IP egress
+  dengan banyak aplikasi, jadi kuota 10.000 permintaan/hari bisa habis dan saat itu TikTok turun
+  ke preview (TikMate/oEmbed) dengan pesan yang jelas.
+- Instagram, Douyin, RedNote, Threads, Facebook, TeraBox, dan Weibo kerap mengembalikan HTTP 429,
+  verifikasi pengunjung, atau halaman login ke IP datacenter, sehingga preview pun bisa gagal dan
+  UI menampilkan pesan yang jelas beserta tombol buka tautan.
+- YouTube lewat Invidious publik bergantung pada instance komunitas yang bisa mati sewaktu-waktu;
+  daftar instance ada di `lib/downloader/adapters/invidious.ts` dan bisa ditambah lewat
+  `INVIDIOUS_URLS`.
+- SoundCloud memakai HLS bertanda tangan; tanpa kunci API resmi, stream penuh tidak tersedia.
+- Spotify dan Apple Music hanya menyediakan cuplikan resmi 30 detik untuk pihak ketiga.
+- Tidak ada instance Cobalt publik yang stabil; Cobalt tetap opsional lewat env, bukan bawaan.
+- Tautan media bertanda tangan (TikTok, Bilibili, Invidious, FxTwitter) berlaku sementara dan
+  bisa kedaluwarsa.
 
 Pengamanan:
 
@@ -124,7 +145,8 @@ Pengamanan:
 - Guard SSRF: hanya http(s) publik, tolak host lokal/privat, IPv6 literal, dan port non-standar.
 - `/api/downloader/file` hanya meneruskan host CDN yang di-allowlist (tiktokcdn, tikwm,
   cdninstagram, fbcdn, googlevideo, sndcdn, pinimg, bilivideo, hdslb, twimg, ytimg, mzstatic,
-  scdn.co); host lain ditolak 403 dan UI membuka tautannya di tab baru.
+  scdn.co, bcbits, pximg, bilivideo.cn/akamaized); host lain ditolak 403 dan UI membuka tautannya
+  di tab baru.
 - Proxy meneruskan `Range`, membatasi ukuran 240 MB, menolak `text/html`/`application/json`,
   dan tidak menyimpan berkas di server.
 
@@ -217,8 +239,12 @@ Setiap push ke `main` akan typecheck, build, lalu deploy.
 - Batas 5 alamat di `localStorage`; password hanya tersimpan di perangkat.
 - `wrangler dev` / `wrangler pages dev` tidak bisa jalan di Termux karena `workerd` tidak punya
   build Android. Pratinjau produksi hanya lewat deploy.
-- Media Downloader: hanya TikTok yang bisa diunduh penuh tanpa konfigurasi tambahan. Platform
-  lain menampilkan preview; unduhan berkasnya butuh instance Cobalt (`COBALT_API_URL`) yang
-  hidup atau API resmi platform. Tautan CDN TikTok dari TikWM berlaku sementara dan bisa
-  kedaluwarsa; riwayat di `localStorage` menyimpan maksimal 12 entri dan thumbnail-nya bisa
-  ikut kedaluwarsa. Rate limit dan cache disimpan per isolate Worker, bukan global.
+- All Downloader: TikTok, X/Twitter, Bilibili, dan Bandcamp bisa diunduh penuh tanpa kunci API;
+  YouTube, Spotify, Apple Music, dan Pixiv hanya sebagian (stream terpisah atau cuplikan);
+  platform lain menampilkan preview karena proteksi sumbernya. Tautan CDN bertanda tangan
+  berlaku sementara dan bisa kedaluwarsa; riwayat di `localStorage` menyimpan maksimal 12 entri
+  dan thumbnail-nya bisa ikut kedaluwarsa. Rate limit dan cache disimpan per isolate Worker,
+  bukan global.
+- Efek suara memakai Web Audio API dan baru aktif setelah interaksi pertama; status mute
+  disimpan di `localStorage` (`ntp:sound`). Tema disimpan di `ntp:theme` dan diterapkan sebelum
+  paint lewat skrip inline kecil di `app/layout.tsx`.

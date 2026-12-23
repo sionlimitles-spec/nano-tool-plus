@@ -2,14 +2,6 @@ import { DownloadError, type DownloadResult, type MediaOption } from "../types";
 import { fetchJson, isProxyable } from "../net";
 import type { PlatformId } from "../platforms";
 
-type Oembed = {
-  title?: string;
-  author_name?: string;
-  thumbnail_url?: string;
-  provider_name?: string;
-  description?: string;
-};
-
 type ItunesResult = {
   trackName?: string;
   collectionName?: string;
@@ -30,6 +22,16 @@ const OEMBED_ENDPOINTS: Partial<Record<PlatformId, (url: string) => string>> = {
   spotify: (url) => `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
   soundcloud: (url) => `https://soundcloud.com/oembed?url=${encodeURIComponent(url)}&format=json`,
   pinterest: (url) => `https://www.pinterest.com/oembed.json?url=${encodeURIComponent(url)}`,
+  reddit: (url) => `https://www.reddit.com/oembed?url=${encodeURIComponent(url)}`,
+};
+
+type Oembed = {
+  title?: string;
+  author_name?: string;
+  thumbnail_url?: string;
+  provider_name?: string;
+  description?: string;
+  html?: string;
 };
 
 export function hasOembed(platform: PlatformId | null): boolean {
@@ -121,6 +123,12 @@ export async function oembedAdapter(
 
   const data = await fetchJson<Oembed>(build(url), { timeoutMs });
 
+  // oEmbed Reddit tidak punya field title; judul ada di dalam blok HTML.
+  if (platform === "reddit" && !data.title && data.html) {
+    const anchor = /<a[^>]*>([\s\S]{1,300}?)<\/a>/i.exec(data.html)?.[1];
+    if (anchor) data.title = anchor.replace(/<[^>]+>/g, "").trim();
+  }
+
   if (!data.title && !data.thumbnail_url) {
     throw new DownloadError("Preview tidak tersedia untuk tautan ini.", "not_found", 404);
   }
@@ -131,12 +139,14 @@ export async function oembedAdapter(
     spotify: "Spotify",
     soundcloud: "SoundCloud",
     pinterest: "Pinterest",
+    reddit: "Reddit",
   };
 
   const notes: Partial<Record<PlatformId, string>> = {
     spotify: "Spotify tidak menyediakan berkas audio untuk diunduh. Buka lagu di aplikasi Spotify.",
     tiktok:
       "Preview resmi TikTok. Kuota gratis API TikWM untuk server ini sedang penuh, jadi berkas media belum bisa diunduh sekarang — coba lagi beberapa saat lagi.",
+    reddit: "Reddit memblokir JSON publik dari server; judul dan penulis diambil lewat oEmbed.",
   };
 
   return {
@@ -149,7 +159,7 @@ export async function oembedAdapter(
     description: data.description,
     sourceUrl: url,
     options: [],
-    note: notes[platform] ?? "Preview saja. Berkas media butuh Cobalt atau API resmi platform.",
+    note: notes[platform] ?? "Preview saja. Platform ini tidak membuka berkas medianya untuk server.",
     previewOnly: true,
   };
 }
